@@ -1,0 +1,27 @@
+import { ThemeColors } from '../types/theme';
+
+export const lightColors: ThemeColors = {
+  bg: '#F8F9FA',
+  surface: '#FFFFFF',
+  surfaceElevated: '#F3F4F6',
+  textPrimary: '#111827',
+  textSecondary: '#4B5563',
+  textMuted: '#9CA3AF',
+  accent: '#FF5A36',
+  accentLight: 'rgba(255, 90, 54, 0.12)',
+  border: '#E5E7EB',
+  cardBg: '#FFFFFF',
+  chipBg: '#EFEFEF',
+  chipSelectedBg: '#FF5A36',
+  chipSelectedText: '#FFFFFF',
+  success: '#10B981',
+  warning: '#F59E0B',
+  danger: '#EF4444',
+  tabBarBg: 'rgba(255, 255, 255, 0.9)',
+  tabBarBorder: '#E5E7EB',
+  overlay: 'rgba(0, 0, 0, 0.4)',
+  gradientStart: '#FFF0EC',
+  gradientEnd: '#FFFFFF',
+  brandPrimary: '#FF5A36',
+  brandLight: '#FFE3DC',
+};

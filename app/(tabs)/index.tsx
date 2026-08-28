@@ -1,98 +1,201 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React from 'react';
+import {
+  View,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  RefreshControl,
+  StatusBar,
+  Platform,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { useTheme } from '../../theme';
+import { useEvents } from '../../hooks/useEvents';
+import { AppText, AppInput, AppButton, AppCard, Skeleton } from '../../components/ui';
+import { FilterBar } from '../../components/features/FilterBar';
+import { EventCard } from '../../components/features/EventCard';
 
-export default function HomeScreen() {
+export default function DiscoverScreen() {
+  const { colors, spacing, radius } = useTheme();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const topPadding = Math.max(insets.top || 0, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 47);
+
+  const {
+    events,
+    loading,
+    refreshing,
+    refresh,
+    category,
+    setCategory,
+    searchQuery,
+    setSearchQuery,
+  } = useEvents();
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <View
+      style={[
+        styles.safeArea,
+        {
+          backgroundColor: colors.bg,
+          paddingTop: topPadding,
+        },
+      ]}
+    >
+      {/* WhatsApp Style Top Header */}
+      <View
+        style={[
+          styles.header,
+          {
+            paddingHorizontal: spacing.md,
+            paddingTop: spacing.sm,
+            paddingBottom: spacing.xs,
+            backgroundColor: colors.bg,
+          },
+        ]}
+      >
+        <View style={styles.headerTopRow}>
+          <AppText variant="hero" weight="bold" color="primary">
+            Events
+          </AppText>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+          {/* WhatsApp Style Header Action Buttons */}
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => router.push('/notifications')}
+              style={[
+                styles.headerActionIconBtn,
+                { backgroundColor: colors.surfaceElevated, borderRadius: radius.full },
+              ]}
+            >
+              <Ionicons name="notifications-outline" size={20} color={colors.textPrimary} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => router.push('/create')}
+              style={[
+                styles.headerActionIconBtn,
+                {
+                  backgroundColor: colors.accent,
+                  borderRadius: radius.full,
+                  marginLeft: spacing.sm,
+                },
+              ]}
+            >
+              <Ionicons name="add" size={22} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* WhatsApp Style Rounded Search Pill Input */}
+        <AppInput
+          placeholder="Ask AI or Search events, meetups..."
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          leftIcon={<Ionicons name="search" size={18} color={colors.textSecondary} />}
+          rightIcon={
+            searchQuery.length > 0 ? (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+              </TouchableOpacity>
+            ) : null
+          }
+          containerStyle={{ marginBottom: spacing.xs, marginTop: spacing.sm }}
+          style={{ height: 44, borderRadius: radius.full }}
+        />
+
+        {/* WhatsApp Style Horizontal Category Filter Bar */}
+        <FilterBar
+          selectedCategory={category}
+          onSelectCategory={setCategory}
+        />
+      </View>
+
+      {/* Main Discover Event Feed List */}
+      <ScrollView
+        style={{ flex: 1 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: spacing.md,
+          paddingBottom: spacing.xl,
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            tintColor={colors.accent}
+          />
+        }
+      >
+        {loading ? (
+          <View style={{ marginTop: spacing.md }}>
+            <Skeleton height={240} style={{ marginBottom: spacing.md }} />
+            <Skeleton height={240} style={{ marginBottom: spacing.md }} />
+          </View>
+        ) : events.length === 0 ? (
+          <AppCard style={styles.emptyCard}>
+            <Ionicons name="calendar-outline" size={48} color={colors.textMuted} />
+            <AppText variant="lg" weight="bold" style={{ marginTop: spacing.sm }}>
+              No events found
+            </AppText>
+            <AppText variant="sm" color="secondary" align="center" style={{ marginTop: spacing.xs }}>
+              Try selecting a different category filter or search query.
+            </AppText>
+            <AppButton
+              title="Reset Filters"
+              variant="outline"
+              size="sm"
+              onPress={() => {
+                setCategory('all');
+                setSearchQuery('');
+              }}
+              style={{ marginTop: spacing.md }}
+            />
+          </AppCard>
+        ) : (
+          events.map((item) => (
+            <EventCard
+              key={item.id}
+              event={item}
+              onPress={() => router.push({ pathname: '/event/[id]', params: { id: item.id } })}
+            />
+          ))
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  safeArea: {
+    flex: 1,
+  },
+  header: {},
+  headerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    marginBottom: 4,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  headerActionIconBtn: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 48,
+    marginTop: 24,
   },
 });
