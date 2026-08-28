@@ -24,7 +24,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={[
         styles.scrollContainer,
-        { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+        { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
       ]}
       style={style}
     >
