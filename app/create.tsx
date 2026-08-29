@@ -7,10 +7,13 @@ import {
   Platform,
   TouchableOpacity,
   Alert,
+  KeyboardAvoidingView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { doc, setDoc } from 'firebase/firestore';
+import { db } from '../data/firebase';
 import { useTheme } from '../theme';
 import {
   AppText,
@@ -21,6 +24,7 @@ import {
   ImagePickerButton,
   PrerequisitesBuilder,
   AppDateTimePicker,
+  CityPickerDropdown,
 } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { CATEGORIES, PAKISTAN_CITIES } from '../config/categories';
@@ -31,13 +35,51 @@ import { MapLocationPicker } from '../components/features/MapLocationPicker';
 
 export default function CreateEventScreen() {
   const { colors, spacing, radius } = useTheme();
-  const { fullProfile } = useAuth();
+  const { user, fullProfile, profile } = useAuth();
   const router = useRouter();
+  const params = useLocalSearchParams<{ editId?: string }>();
+  const editId = params.editId;
+
   const insets = useSafeAreaInsets();
   const topPadding = Math.max(insets.top || 0, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 47);
 
   // Wizard Step State (1, 2, 3)
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
+
+  // Load existing event data if editId is provided
+  React.useEffect(() => {
+    if (editId) {
+      eventsRepository.getEventById(editId).then((existingEvent) => {
+        if (existingEvent) {
+          setTitle(existingEvent.title || '');
+          setTagline(existingEvent.tagline || '');
+          setDescription(existingEvent.description || '');
+          setCategory(existingEvent.category || 'hackathon');
+          setEventMode(existingEvent.eventMode || 'in_person');
+          setRequirements(existingEvent.requirements || []);
+          if (existingEvent.startTime) {
+            setStartDate(existingEvent.startTime.split('T')[0]);
+          }
+          if (existingEvent.endTime) {
+            setEndDate(existingEvent.endTime.split('T')[0]);
+          }
+          setCity(existingEvent.location?.city || 'Karachi');
+          setVenueName(existingEvent.location?.venueName || '');
+          setAddress(existingEvent.location?.address || '');
+          setSelectedLat(existingEvent.location?.lat || 24.8607);
+          setSelectedLng(existingEvent.location?.lng || 67.0011);
+          setImageUrl(existingEvent.imageUrl || '');
+          setIsFree(existingEvent.isFree !== false);
+          setPrice(existingEvent.price ? String(existingEvent.price) : '0');
+          setCurrency(existingEvent.currency || 'PKR');
+          setIsLimitedCapacity(!!existingEvent.isLimitedCapacity);
+          setCapacity(existingEvent.capacity ? String(existingEvent.capacity) : '100');
+          setRegistrationUrl(existingEvent.registrationUrl || '');
+          setContactEmail(existingEvent.contactEmail || '');
+        }
+      });
+    }
+  }, [editId]);
 
   // Step 1 Form State
   const [title, setTitle] = useState('');
@@ -120,8 +162,7 @@ export default function CreateEventScreen() {
     try {
       const startIso = `${startDate}T${startTime}:00Z`;
       const endIso = `${endDate}T${endTime}:00Z`;
-
-      await eventsRepository.createEvent({
+      const eventPayload = {
         title,
         tagline: tagline || undefined,
         description,
@@ -136,9 +177,10 @@ export default function CreateEventScreen() {
         },
         startTime: startIso,
         endTime: endIso,
-        organizerId: 'org-1',
-        organizerName: 'Code for Pakistan',
-        organizerVerified: true,
+        organizerId: user?.uid || fullProfile?.uid || 'org-1',
+        organizerName: fullProfile?.companyName || fullProfile?.name || profile.name || 'Organizer',
+        organizerAvatar: fullProfile?.avatarUrl || profile.avatarUrl,
+        organizerVerified: fullProfile?.isVerified ?? true,
         imageUrl: imageUrl || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800',
         requirements,
         isFree,
@@ -148,7 +190,27 @@ export default function CreateEventScreen() {
         isLimitedCapacity,
         registrationUrl: (registrationUrl || mapUrl).trim() || undefined,
         contactEmail: contactEmail.trim() || undefined,
-      });
+      };
+
+      if (editId) {
+        // Strip undefined keys
+        const cleanPayload: Record<string, any> = {};
+        Object.keys(eventPayload).forEach((key) => {
+          if ((eventPayload as any)[key] !== undefined) {
+            cleanPayload[key] = (eventPayload as any)[key];
+          }
+        });
+
+        await setDoc(doc(db, 'events', editId), cleanPayload, { merge: true });
+        Alert.alert(
+          'Event Updated 🎉',
+          'Your event post details have been updated successfully.',
+          [{ text: 'OK', onPress: () => router.back() }]
+        );
+        return;
+      }
+
+      await eventsRepository.createEvent(eventPayload);
 
       Alert.alert(
         'Event Submitted',
@@ -161,6 +223,48 @@ export default function CreateEventScreen() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Auto-Fill Demo Event Data for rapid test submissions to Firestore
+  const handleFillDemoData = () => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const dateStr = tomorrow.toISOString().split('T')[0];
+
+    setTitle('Pakistan AI & Cloud Summit 2026');
+    setTagline('Building Scalable LLMs & Cloud Systems');
+    setDescription(
+      'Join top software engineers, AI researchers, and cloud architects across Pakistan for hands-on sessions on Generative AI, Kubernetes, and high-performance backend systems.'
+    );
+    setCategory('tech_talk');
+    setEventMode('in_person');
+    setRequirements([
+      'Laptop with Node.js & Docker pre-installed',
+      'Basic understanding of REST APIs / Python',
+      'CNIC or Student ID for venue security access',
+    ]);
+
+    setStartDate(dateStr);
+    setStartTime('10:00');
+    setEndDate(dateStr);
+    setEndTime('17:00');
+    setCity('Islamabad');
+    setVenueName('National Incubation Center (NIC) Auditorium');
+    setAddress('Plot 21, Street 6, Sector H-9/1, Islamabad');
+    setSelectedLat(33.6844);
+    setSelectedLng(73.0479);
+    setMapUrl('https://maps.google.com/?q=33.6844,73.0479');
+
+    setImageUrl('https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800');
+    setIsFree(false);
+    setCurrency('PKR');
+    setPrice('1500');
+    setIsLimitedCapacity(true);
+    setCapacity('250');
+    setRegistrationUrl('https://huddle.pk/register/ai-summit-2026');
+    setContactEmail('organizer@huddle.pk');
+
+    Alert.alert('⚡ Demo Event Data Filled!', 'Sample Pakistani tech event details have been populated across all 3 steps! You can now tap Next / Submit.');
   };
 
   return (
@@ -192,7 +296,23 @@ export default function CreateEventScreen() {
         <AppText variant="lg" weight="bold" color="primary">
           Create Event ({currentStep}/3)
         </AppText>
-        <View style={{ width: 24 }} />
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={handleFillDemoData}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: colors.brandLight,
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 999,
+          }}
+        >
+          <Ionicons name="flash" size={14} color={colors.brandPrimary} style={{ marginRight: 4 }} />
+          <AppText variant="xs" weight="bold" customColor={colors.brandPrimary}>
+            Auto-Fill
+          </AppText>
+        </TouchableOpacity>
       </View>
 
       {/* Progress Bar Indicator */}
@@ -208,13 +328,22 @@ export default function CreateEventScreen() {
         />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: spacing.xxl }}>
-        {/* STEP 1: Details & Prerequisites */}
-        {currentStep === 1 && (
-          <View>
-            <AppText variant="md" weight="bold" color="accent" style={{ marginBottom: spacing.sm }}>
-              Step 1: Details & Requirements
-            </AppText>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ padding: spacing.md, paddingBottom: 160 }}
+        >
+          {/* STEP 1: Details & Prerequisites */}
+          {currentStep === 1 && (
+            <View>
+              <AppText variant="md" weight="bold" color="accent" style={{ marginBottom: spacing.sm }}>
+                Step 1: Details & Requirements
+              </AppText>
 
             <AppInput
               label="Event Title *"
@@ -347,21 +476,12 @@ export default function CreateEventScreen() {
               />
             </View>
 
-            {/* City Selector */}
-            <AppText variant="sm" weight="medium" color="secondary" style={{ marginBottom: spacing.xs }}>
-              City *
-            </AppText>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.md }}>
-              {PAKISTAN_CITIES.filter((c) => c !== 'All Cities').map((c) => (
-                <AppChip
-                  key={c}
-                  label={c}
-                  selected={city === c}
-                  onPress={() => setCity(c)}
-                  style={{ marginRight: spacing.sm }}
-                />
-              ))}
-            </ScrollView>
+            {/* City Selector Dropdown */}
+            <CityPickerDropdown
+              label="City *"
+              value={city}
+              onChangeCity={setCity}
+            />
 
             <AppInput
               label="Venue Name *"
@@ -612,7 +732,8 @@ export default function CreateEventScreen() {
           </View>
         )}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
+  </View>
   );
 }
 

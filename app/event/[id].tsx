@@ -13,6 +13,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
+import { useAuth } from '../../context/AuthContext';
 import { EventItem } from '../../types/event';
 import { eventsRepository } from '../../data/eventsRepository';
 import { AppText, AppButton, AppCard, Skeleton } from '../../components/ui';
@@ -20,6 +21,7 @@ import { AppText, AppButton, AppCard, Skeleton } from '../../components/ui';
 export default function EventDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { user } = useAuth();
   const { colors, spacing, radius } = useTheme();
   const insets = useSafeAreaInsets();
   const topPadding = Math.max(insets.top || 0, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 47);
@@ -28,19 +30,24 @@ export default function EventDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [isRSVPed, setIsRSVPed] = useState(false);
   const [rsvpCount, setRsvpCount] = useState(0);
+  const [isSaved, setIsSaved] = useState(false);
+
+  const currentUserId = user?.uid || 'usr-1';
 
   useEffect(() => {
     if (id) {
-      eventsRepository.getEventById(id).then((res) => {
+      eventsRepository.getEventById(id).then(async (res) => {
         if (res) {
           setEvent(res);
-          setIsRSVPed(res.attendeeIds.includes('usr-1'));
+          setIsRSVPed(res.attendeeIds.includes(currentUserId));
           setRsvpCount(res.rsvpCount);
+          const savedState = await eventsRepository.isEventSaved(res.id, currentUserId);
+          setIsSaved(savedState);
         }
         setLoading(false);
       });
     }
-  }, [id]);
+  }, [id, currentUserId]);
 
   const handleRSVP = async () => {
     if (!event) return;
@@ -51,7 +58,7 @@ export default function EventDetailScreen() {
     setRsvpCount(prevRSVP ? prevCount - 1 : prevCount + 1);
 
     try {
-      const res = await eventsRepository.toggleRSVP(event.id, 'usr-1');
+      const res = await eventsRepository.toggleRSVP(event.id, currentUserId);
       if (res.success) {
         setIsRSVPed(res.isRSVPed);
         setRsvpCount(res.count);
@@ -60,6 +67,14 @@ export default function EventDetailScreen() {
       setIsRSVPed(prevRSVP);
       setRsvpCount(prevCount);
     }
+  };
+
+  const handleToggleSave = async () => {
+    if (!event) return;
+    const nextSavedState = !isSaved;
+    setIsSaved(nextSavedState);
+    const updatedState = await eventsRepository.toggleSaveEvent(event.id, currentUserId);
+    setIsSaved(updatedState);
   };
 
   const openDirections = () => {
@@ -129,6 +144,25 @@ export default function EventDetailScreen() {
             <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
           </TouchableOpacity>
 
+          {/* Floating Save / Bookmark Button */}
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={handleToggleSave}
+            style={[
+              styles.saveButton,
+              {
+                backgroundColor: colors.overlay,
+                borderRadius: radius.full,
+              },
+            ]}
+          >
+            <Ionicons
+              name={isSaved ? 'bookmark' : 'bookmark-outline'}
+              size={20}
+              color={isSaved ? colors.brandPrimary : '#FFFFFF'}
+            />
+          </TouchableOpacity>
+
           <View
             style={[
               styles.categoryBadge,
@@ -148,7 +182,7 @@ export default function EventDetailScreen() {
 
         {/* Content Details Body */}
         <View style={{ padding: spacing.md }}>
-          <AppText variant="hero" weight="bold" style={{ marginBottom: 2 }}>
+          <AppText variant="xl" weight="bold" style={{ marginBottom: 4, lineHeight: 28 }}>
             {event.title}
           </AppText>
 
@@ -362,6 +396,15 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 16,
     left: 16,
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveButton: {
+    position: 'absolute',
+    top: 16,
+    right: 16,
     width: 36,
     height: 36,
     alignItems: 'center',

@@ -51,6 +51,14 @@ class AuthService {
         });
       }
 
+      // Send Firebase Email Verification Link
+      try {
+        const { sendEmailVerification } = await import('firebase/auth');
+        await sendEmailVerification(user);
+      } catch (e) {
+        console.warn('Could not send email verification link:', e);
+      }
+
       // Create initial Firestore user document
       await setDoc(doc(db, 'users', user.uid), {
         uid: user.uid,
@@ -58,6 +66,7 @@ class AuthService {
         displayName: name.trim() || 'Huddle User',
         photoURL: user.photoURL,
         role: 'user',
+        isEmailVerified: false,
         createdAt: serverTimestamp(),
       });
 
@@ -65,6 +74,56 @@ class AuthService {
     } catch (err: any) {
       throw new Error(this.formatAuthError(err));
     }
+  }
+
+  /**
+   * Resend Firebase Email Verification Link
+   */
+  async sendVerificationLink(): Promise<void> {
+    if (auth.currentUser) {
+      const { sendEmailVerification } = await import('firebase/auth');
+      await sendEmailVerification(auth.currentUser);
+    }
+  }
+
+  /**
+   * Check if current user has verified their email via Firebase Link
+   */
+  async checkVerificationStatus(): Promise<boolean> {
+    if (!auth.currentUser) return false;
+    await auth.currentUser.reload();
+    const isVerified = auth.currentUser.emailVerified;
+
+    if (isVerified) {
+      await setDoc(
+        doc(db, 'users', auth.currentUser.uid),
+        { isEmailVerified: true },
+        { merge: true }
+      );
+    }
+    return isVerified;
+  }
+
+  /**
+   * Check if user email is verified from Firestore or Auth state
+   */
+  async isEmailVerified(uid: string): Promise<boolean> {
+    if (auth.currentUser) {
+      await auth.currentUser.reload();
+      if (auth.currentUser.emailVerified) {
+        await setDoc(
+          doc(db, 'users', uid),
+          { isEmailVerified: true },
+          { merge: true }
+        );
+        return true;
+      }
+    }
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (snap.exists()) {
+      return snap.data()?.isEmailVerified === true;
+    }
+    return false;
   }
 
   /**

@@ -29,6 +29,8 @@ export const PrerequisitesBuilder: React.FC<PrerequisitesBuilderProps> = ({
     onChangeRequirements(updated);
   };
 
+  const isAddDisabled = !newReqText.trim();
+
   return (
     <View style={{ marginBottom: spacing.md }}>
       <AppText variant="sm" weight="medium" color="secondary" style={{ marginBottom: spacing.xs }}>
@@ -47,17 +49,19 @@ export const PrerequisitesBuilder: React.FC<PrerequisitesBuilderProps> = ({
         </View>
         <TouchableOpacity
           activeOpacity={0.8}
+          disabled={isAddDisabled}
           onPress={handleAddRequirement}
           style={[
             styles.addBtn,
             {
-              backgroundColor: colors.accent,
+              backgroundColor: isAddDisabled ? colors.border : colors.accent,
               borderRadius: radius.md,
               marginLeft: spacing.xs,
+              opacity: isAddDisabled ? 0.5 : 1,
             },
           ]}
         >
-          <Ionicons name="add" size={22} color="#FFFFFF" />
+          <Ionicons name="add" size={22} color={isAddDisabled ? colors.textMuted : '#FFFFFF'} />
         </TouchableOpacity>
       </View>
 

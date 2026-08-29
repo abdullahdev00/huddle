@@ -12,12 +12,14 @@ export interface EventCardProps {
   event: EventItem;
   onPress?: () => void;
   userId?: string;
+  compact?: boolean;
 }
 
 export const EventCard: React.FC<EventCardProps> = ({
   event,
   onPress,
   userId = 'usr-1',
+  compact = false,
 }) => {
   const { colors, spacing, radius } = useTheme();
   const router = useRouter();
@@ -60,6 +62,68 @@ export const EventCard: React.FC<EventCardProps> = ({
       return dateStr;
     }
   };
+
+  if (compact) {
+    return (
+      <AppCard onPress={onPress} noPadding style={{ marginBottom: spacing.xs, padding: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {/* Left Square Cover Image */}
+          <View style={{ width: 84, height: 84, borderRadius: 12, overflow: 'hidden', position: 'relative' }}>
+            <Image source={{ uri: event.imageUrl }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+            <View
+              style={{
+                position: 'absolute',
+                top: 4,
+                left: 4,
+                backgroundColor: colors.accent,
+                borderRadius: 4,
+                paddingHorizontal: 5,
+                paddingVertical: 1,
+              }}
+            >
+              <AppText variant="xs" weight="bold" customColor="#FFFFFF" style={{ fontSize: 9 }}>
+                {event.category.toUpperCase()}
+              </AppText>
+            </View>
+          </View>
+
+          {/* Right Text Column */}
+          <View style={{ flex: 1, justifyContent: 'space-between', height: 84 }}>
+            <View>
+              <AppText variant="xs" weight="semibold" color="accent">
+                {formatDate(event.startTime)} • {event.isFree !== false ? 'FREE' : `${event.currency || 'PKR'} ${event.price}`}
+              </AppText>
+              <AppText variant="sm" weight="bold" numberOfLines={1} style={{ marginTop: 2 }}>
+                {event.title}
+              </AppText>
+              {!!event.tagline && (
+                <AppText variant="xs" color="secondary" numberOfLines={1} style={{ marginTop: 1 }}>
+                  {event.tagline}
+                </AppText>
+              )}
+            </View>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="location-outline" size={12} color={colors.textSecondary} />
+                <AppText variant="xs" color="secondary" style={{ marginLeft: 2 }}>
+                  {event.location.city}
+                </AppText>
+              </View>
+
+              <AppButton
+                title={isRSVPed ? 'RSVPed' : 'RSVP'}
+                variant={isRSVPed ? 'secondary' : 'primary'}
+                size="sm"
+                onPress={handleRSVP}
+                style={{ paddingHorizontal: 10, paddingVertical: 4, height: 26 }}
+              />
+            </View>
+          </View>
+        </View>
+      </AppCard>
+    );
+  }
 
   return (
     <AppCard

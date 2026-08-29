@@ -16,7 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { useAuth } from '../hooks/useAuth';
-import { AppText, AppInput, AppButton, AppCard, CountryPickerDropdown } from '../components/ui';
+import { AppText, AppInput, AppButton, AppCard, CountryPickerDropdown, CityPickerDropdown } from '../components/ui';
 import * as Location from 'expo-location';
 import { userService, FullUserProfile } from '../services/userService';
 import { encryptionService } from '../services/encryptionService';
@@ -400,12 +400,10 @@ export default function ProfileSetupScreen() {
                 leftIcon={<Ionicons name="logo-whatsapp" size={18} color="#25D366" />}
               />
 
-              <AppInput
+              <CityPickerDropdown
                 label="City / Location *"
-                placeholder="City"
                 value={city}
-                onChangeText={setCity}
-                leftIcon={<Ionicons name="location-outline" size={18} color={colors.textMuted} />}
+                onChangeCity={setCity}
               />
 
               <AppInput

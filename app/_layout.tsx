@@ -115,6 +115,13 @@ function NavigationStack() {
           }}
         />
         <Stack.Screen
+          name="(auth)/email-verification"
+          options={{
+            headerShown: false,
+            animation: 'fade',
+          }}
+        />
+        <Stack.Screen
           name="profile-setup"
           options={{
             headerShown: false,

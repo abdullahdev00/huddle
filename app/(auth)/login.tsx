@@ -43,7 +43,24 @@ export default function LoginScreen() {
     setLoading(true);
 
     try {
-      await authService.loginWithEmail(email, password);
+      const loggedUser = await authService.loginWithEmail(email, password);
+      const isVerified = await authService.isEmailVerified(loggedUser.uid);
+
+      if (!isVerified) {
+        Alert.alert(
+          'Email Verification Required',
+          'Your account email address has not been verified yet. Please check your inbox and click the verification link.',
+          [
+            {
+              text: 'Verify Email Now',
+              onPress: () => router.push('/(auth)/email-verification' as any),
+            },
+          ]
+        );
+        router.push('/(auth)/email-verification' as any);
+        return;
+      }
+
       router.replace('/(tabs)');
     } catch (err: any) {
       setError(err.message || 'Failed to log in.');

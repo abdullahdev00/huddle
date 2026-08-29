@@ -65,16 +65,32 @@ class EncryptionService {
   }
 
   /**
+   * Strip out undefined properties to prevent Firestore setDoc invalid data errors
+   */
+  sanitizePayload<T extends Record<string, any>>(data: T): Record<string, any> {
+    const clean: Record<string, any> = {};
+    Object.keys(data).forEach((key) => {
+      const val = data[key];
+      if (val !== undefined) {
+        clean[key] = val;
+      }
+    });
+    return clean;
+  }
+
+  /**
    * Encrypt sensitive user profile fields if encryption is enabled
    */
   encryptSensitiveFields<T extends Record<string, any>>(data: T, sensitiveKeys: (keyof T)[]): T {
+    const cleanData = this.sanitizePayload(data) as T;
+
     if (!this.isEncryptionEnabled()) {
-      return { ...data, _encrypted: false };
+      return { ...cleanData, _encrypted: false };
     }
 
-    const processed = { ...data, _encrypted: true } as Record<string, any>;
+    const processed = { ...cleanData, _encrypted: true } as Record<string, any>;
     sensitiveKeys.forEach((key) => {
-      const val = data[key];
+      const val = cleanData[key];
       if (val && typeof val === 'string') {
         processed[key as string] = this.encryptString(val);
       }

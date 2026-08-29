@@ -8,3 +8,4 @@ export * from './ImagePickerButton';
 export * from './PrerequisitesBuilder';
 export * from './AppDateTimePicker';
 export * from './CountryPickerDropdown';
+export * from './CityPickerDropdown';

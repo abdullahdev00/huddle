@@ -48,7 +48,7 @@ export default function RegisterScreen() {
 
     try {
       await authService.registerWithEmail(name, email, password);
-      router.replace('/(tabs)');
+      router.replace('/(auth)/email-verification' as any);
     } catch (err: any) {
       setError(err.message || 'Failed to create account.');
     } finally {
