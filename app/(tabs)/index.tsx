@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../theme';
+import { useAuth } from '../../hooks/useAuth';
 import { useEvents } from '../../hooks/useEvents';
 import { AppText, AppInput, AppButton, AppCard, Skeleton } from '../../components/ui';
 import { FilterBar } from '../../components/features/FilterBar';
@@ -28,6 +29,7 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 
 export default function DiscoverScreen() {
   const { colors, spacing, radius } = useTheme();
+  const { fullProfile } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const topPadding = Math.max(insets.top || 0, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 47);
@@ -143,20 +145,22 @@ export default function DiscoverScreen() {
                 <Ionicons name="notifications-outline" size={20} color={colors.textPrimary} />
               </TouchableOpacity>
 
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => router.push('/create')}
-                style={[
-                  styles.headerActionIconBtn,
-                  {
-                    backgroundColor: colors.accent,
-                    borderRadius: radius.full,
-                    marginLeft: spacing.sm,
-                  },
-                ]}
-              >
-                <Ionicons name="add" size={22} color="#FFFFFF" />
-              </TouchableOpacity>
+              {fullProfile?.role === 'organizer' && fullProfile?.isVerified === true && (
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => router.push('/create')}
+                  style={[
+                    styles.headerActionIconBtn,
+                    {
+                      backgroundColor: colors.accent,
+                      borderRadius: radius.full,
+                      marginLeft: spacing.sm,
+                    },
+                  ]}
+                >
+                  <Ionicons name="add" size={22} color="#FFFFFF" />
+                </TouchableOpacity>
+              )}
             </View>
           </View>
 

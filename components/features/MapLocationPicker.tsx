@@ -13,23 +13,56 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { AppText } from '../ui/AppText';
 
+import * as Location from 'expo-location';
+
 export interface MapLocationPickerProps {
   initialLat?: number;
   initialLng?: number;
+  initialZoom?: number;
   onLocationSelect: (lat: number, lng: number) => void;
   style?: ViewStyle;
 }
 
 export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
-  initialLat = 24.8607, // Karachi default
-  initialLng = 67.0011,
+  initialLat,
+  initialLng,
+  initialZoom = 6, // Country-wide view default
   onLocationSelect,
   style,
 }) => {
   const { colors, radius, spacing } = useTheme();
   const [isExpanded, setIsExpanded] = useState(false);
-  const [currentLat, setCurrentLat] = useState(initialLat);
-  const [currentLng, setCurrentLng] = useState(initialLng);
+  const [currentLat, setCurrentLat] = useState<number>(initialLat || 30.3753); // Default Country Center (Pakistan)
+  const [currentLng, setCurrentLng] = useState<number>(initialLng || 69.3451);
+  const [zoom, setZoom] = useState<number>(initialZoom);
+  const [loadingLoc, setLoadingLoc] = useState<boolean>(false);
+
+  // Auto-detect user GPS location on mount if initial coordinates are not explicitly passed
+  React.useEffect(() => {
+    if (!initialLat || !initialLng) {
+      detectUserLocation();
+    }
+  }, [initialLat, initialLng]);
+
+  const detectUserLocation = async () => {
+    setLoadingLoc(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status === 'granted') {
+        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const userLat = loc.coords.latitude;
+        const userLng = loc.coords.longitude;
+        setCurrentLat(userLat);
+        setCurrentLng(userLng);
+        setZoom(12); // Detailed view on user's exact area
+        onLocationSelect(userLat, userLng);
+      }
+    } catch (err) {
+      console.log('Location detection in map skipped:', err);
+    } finally {
+      setLoadingLoc(false);
+    }
+  };
 
   const handleSelect = React.useCallback(
     (lat: number, lng: number) => {
@@ -59,7 +92,7 @@ export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
     }
   }, [handleSelect]);
 
-  const getMapHtml = (lat: number, lng: number) => `
+  const getMapHtml = (lat: number, lng: number, zoomLevel: number) => `
     <!DOCTYPE html>
     <html>
       <head>
@@ -83,7 +116,7 @@ export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
       <body>
         <div id="map"></div>
         <script>
-          var map = L.map('map').setView([${lat}, ${lng}], 13);
+          var map = L.map('map').setView([${lat}, ${lng}], ${zoomLevel});
           L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: '© OpenStreetMap'
@@ -117,7 +150,7 @@ export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
     </html>
   `;
 
-  const mapHtml = getMapHtml(currentLat, currentLng);
+  const mapHtml = getMapHtml(currentLat, currentLng, zoom);
 
   return (
     <View style={[{ marginBottom: spacing.md }, style]}>

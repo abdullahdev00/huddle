@@ -22,6 +22,7 @@ import {
   PrerequisitesBuilder,
   AppDateTimePicker,
 } from '../components/ui';
+import { useAuth } from '../hooks/useAuth';
 import { CATEGORIES, PAKISTAN_CITIES } from '../config/categories';
 import { CategoryId, EventMode, CurrencyCode } from '../types/event';
 import { eventsRepository } from '../data/eventsRepository';
@@ -30,6 +31,7 @@ import { MapLocationPicker } from '../components/features/MapLocationPicker';
 
 export default function CreateEventScreen() {
   const { colors, spacing, radius } = useTheme();
+  const { fullProfile } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const topPadding = Math.max(insets.top || 0, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 47);
@@ -68,6 +70,13 @@ export default function CreateEventScreen() {
   const [contactEmail, setContactEmail] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Verification Guard: Redirect unverified organizers
+  React.useEffect(() => {
+    if (fullProfile?.role === 'organizer' && !fullProfile?.isVerified) {
+      router.replace('/organizer-under-review');
+    }
+  }, [fullProfile?.role, fullProfile?.isVerified]);
+
   // Step Validation & Navigation
   const handleNextStep = () => {
     if (currentStep === 1) {
@@ -94,6 +103,19 @@ export default function CreateEventScreen() {
   };
 
   const handleSubmit = async () => {
+    // Organizer Verification Guard
+    if (fullProfile?.role === 'organizer' && !fullProfile?.isVerified) {
+      Alert.alert(
+        'Verification Required 🛡️',
+        'Event Organizers must complete CNIC & Organization verification in Profile Setup before hosting events.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Verify Profile Now', onPress: () => router.push('/profile-setup' as any) },
+        ]
+      );
+      return;
+    }
+
     setLoading(true);
     try {
       const startIso = `${startDate}T${startTime}:00Z`;

@@ -6,6 +6,7 @@ import {
   StatusBar,
   Platform,
   TouchableOpacity,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,6 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
 import { AppText, AppInput, AppButton } from '../../components/ui';
+import { authService } from '../../services/authService';
 
 export default function RegisterScreen() {
   const { colors, spacing, radius } = useTheme();
@@ -24,14 +26,15 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
     if (!name.trim()) {
       setError('Please enter your full name.');
       return;
     }
-    if (!email.includes('@')) {
+    if (!email.trim() || !email.includes('@')) {
       setError('Please enter a valid email address.');
       return;
     }
@@ -39,8 +42,18 @@ export default function RegisterScreen() {
       setError('Password must be at least 6 characters.');
       return;
     }
+
     setError('');
-    router.replace('/(tabs)');
+    setLoading(true);
+
+    try {
+      await authService.registerWithEmail(name, email, password);
+      router.replace('/(tabs)');
+    } catch (err: any) {
+      setError(err.message || 'Failed to create account.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -57,10 +70,17 @@ export default function RegisterScreen() {
         colors={[colors.gradientStart, colors.gradientEnd]}
         style={styles.gradientContainer}
       >
-        <ScrollView
-          contentContainerStyle={[styles.scrollContent, { paddingHorizontal: spacing.lg }]}
-          showsVerticalScrollIndicator={false}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
         >
+          <ScrollView
+            contentContainerStyle={[styles.scrollContent, { paddingHorizontal: spacing.lg, paddingBottom: 150 }]}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+          >
           {/* Top Icon Badge */}
           <View style={styles.topHeaderBox}>
             <View style={[styles.avatarBadgeCircle, { backgroundColor: colors.brandLight }]}>
@@ -68,15 +88,7 @@ export default function RegisterScreen() {
             </View>
 
             <AppText variant="xl" weight="bold" align="center" style={{ marginTop: spacing.md }}>
-              Get Started with Huddle
-            </AppText>
-            <AppText
-              variant="sm"
-              color="secondary"
-              align="center"
-              style={{ marginTop: spacing.xs, maxWidth: 300, lineHeight: 18 }}
-            >
-              Create your account in just a few steps to join Pakistan’s premier tech community.
+              Create Account
             </AppText>
           </View>
 
@@ -128,12 +140,14 @@ export default function RegisterScreen() {
               }
             />
 
-            {/* Primary Capsule Sign Up Button */}
+            {/* Primary Sign Up Button */}
             <AppButton
-              title="Sign Up"
+              title={loading ? 'Creating Account...' : 'Sign Up'}
               variant="primary"
               size="lg"
               fullWidth
+              loading={loading}
+              disabled={loading}
               onPress={handleRegister}
               style={[styles.primarySignupBtn, { backgroundColor: colors.brandPrimary, borderRadius: radius.full }]}
             />
@@ -190,6 +204,7 @@ export default function RegisterScreen() {
             </AppText>
           </View>
         </ScrollView>
+      </KeyboardAvoidingView>
       </LinearGradient>
     </View>
   );

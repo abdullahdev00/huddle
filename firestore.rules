@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for security validation
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // ===================================================
+    // 👤 Users Collection Security Rules
+    // ===================================================
+    match /users/{userId} {
+      // Anyone logged in can view basic profiles, owner can read full profile
+      allow read: if isAuthenticated();
+      
+      // Users can only create and update their own document
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId);
+      allow delete: if false; // Prevent accidental account deletion
+    }
+
+    // ===================================================
+    // 📅 Events Collection Security Rules
+    // ===================================================
+    match /events/{eventId} {
+      // Public event discovery (anyone can browse events)
+      allow read: if true;
+      
+      // Only authenticated users can create events
+      allow create: if isAuthenticated();
+      
+      // Only the event creator / organizer can update or delete their event
+      allow update: if isAuthenticated() && (resource.data.organizerId == request.auth.uid || isOwner(resource.data.userId));
+      allow delete: if isAuthenticated() && (resource.data.organizerId == request.auth.uid || isOwner(resource.data.userId));
+    }
+
+    // ===================================================
+    // 🎟️ Registrations & RSVPs Collection
+    // ===================================================
+    match /registrations/{registrationId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || resource.data.organizerId == request.auth.uid);
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    // Default fallback rule: Deny all unhandled paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

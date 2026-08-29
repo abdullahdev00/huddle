@@ -1,29 +1,27 @@
-import { useState, useEffect } from 'react';
-import { UserProfile } from '../types/user';
-import { usersRepository } from '../data/usersRepository';
+import { useAuth as useAuthContext } from '../context/AuthContext';
 
 export const useAuth = () => {
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const { user, fullProfile, loading, isAuthenticated, logout, refreshProfile } = useAuthContext();
 
-  useEffect(() => {
-    let isMounted = true;
-    usersRepository.getCurrentUser('usr-1').then((res) => {
-      if (isMounted) {
-        setUser(res);
-        setLoading(false);
-      }
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const displayName = fullProfile?.name || user?.displayName || (user?.email ? user.email.split('@')[0] : '');
+  const email = user?.email || '';
+  const avatarUrl =
+    user?.photoURL ||
+    `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName || 'User')}&background=FF5A36&color=fff`;
 
   return {
     user,
+    fullProfile,
     loading,
-    isAuthenticated: !!user,
-    isOrganizer: user?.role === 'organizer',
-    isAdmin: user?.role === 'admin',
+    isAuthenticated,
+    logout,
+    refreshProfile,
+    profile: {
+      name: displayName,
+      email: email,
+      avatarUrl: avatarUrl,
+      uid: user?.uid,
+    },
   };
 };
+

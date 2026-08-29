@@ -7,6 +7,7 @@ import {
   Platform,
   TouchableOpacity,
   Alert,
+  Linking,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
@@ -18,20 +19,27 @@ import { AppText, AppCard, AppButton, AppChip } from '../../components/ui';
 import { EventCard } from '../../components/features/EventCard';
 import { eventsRepository } from '../../data/eventsRepository';
 import { EventItem } from '../../types/event';
+import { userService, FullUserProfile } from '../../services/userService';
+import { encryptionService } from '../../services/encryptionService';
 
 export default function ProfileScreen() {
   const { colors, spacing, radius, themeMode, setThemeMode } = useTheme();
-  const { user } = useAuth();
+  const { user, profile, logout } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const topPadding = Math.max(insets.top || 0, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 47);
 
   const [activeTab, setActiveTab] = useState<'attending' | 'hosted' | 'saved'>('attending');
   const [allEvents, setAllEvents] = useState<EventItem[]>([]);
+  const [fullProfile, setFullProfile] = useState<FullUserProfile | null>(null);
+  const isEncryptedEnabled = encryptionService.isEncryptionEnabled();
 
   useEffect(() => {
     fetchProfileEvents();
-  }, []);
+    if (user?.uid) {
+      fetchFullUserProfile(user.uid);
+    }
+  }, [user?.uid]);
 
   const fetchProfileEvents = async () => {
     try {
@@ -40,6 +48,22 @@ export default function ProfileScreen() {
     } catch (err) {
       console.error('Failed to load profile events:', err);
     }
+  };
+
+  const fetchFullUserProfile = async (uid: string) => {
+    try {
+      const data = await userService.getUserProfile(uid);
+      if (data) {
+        setFullProfile(data);
+      }
+    } catch (err) {
+      console.error('Failed to load full user profile:', err);
+    }
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    router.replace('/(auth)/login');
   };
 
   // Filter events based on active tab
@@ -53,6 +77,9 @@ export default function ProfileScreen() {
       : activeTab === 'hosted'
       ? hostedEvents
       : savedEvents;
+
+  const displayName = fullProfile?.name || profile.name;
+  const isOrganizer = fullProfile?.role === 'organizer';
 
   return (
     <View
@@ -72,9 +99,7 @@ export default function ProfileScreen() {
         <AppCard style={{ marginBottom: spacing.md, alignItems: 'center', paddingVertical: spacing.md }}>
           <Image
             source={{
-              uri:
-                user?.avatarUrl ||
-                'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
+              uri: profile.avatarUrl,
             }}
             style={[
               styles.avatar,
@@ -86,18 +111,22 @@ export default function ProfileScreen() {
             ]}
           />
           <AppText variant="xl" weight="bold" style={{ marginTop: spacing.xs }}>
-            {user?.name || 'Hamza Khan'}
+            {displayName}
           </AppText>
           <AppText variant="xs" color="secondary">
-            {user?.email || 'hamza@example.com'}
+            {profile.email}
           </AppText>
 
-          {/* Role Badge */}
+          {/* Role & Verification Badge */}
           <View
             style={[
               styles.roleBadge,
               {
-                backgroundColor: colors.accentLight,
+                backgroundColor: isOrganizer
+                  ? fullProfile?.isVerified
+                    ? '#8B5CF622'
+                    : '#EF444422'
+                  : colors.accentLight,
                 borderRadius: radius.full,
                 paddingHorizontal: spacing.md,
                 paddingVertical: spacing.xs / 2,
@@ -105,11 +134,114 @@ export default function ProfileScreen() {
               },
             ]}
           >
-            <Ionicons name="shield-checkmark" size={14} color={colors.accent} />
-            <AppText variant="xs" weight="bold" color="accent" style={{ marginLeft: 4 }}>
-              VERIFIED ORGANIZER
+            <Ionicons
+              name={
+                isOrganizer
+                  ? fullProfile?.isVerified
+                    ? 'checkmark-circle'
+                    : 'alert-circle'
+                  : 'shield-checkmark'
+              }
+              size={14}
+              color={
+                isOrganizer
+                  ? fullProfile?.isVerified
+                    ? '#8B5CF6'
+                    : '#EF4444'
+                  : colors.accent
+              }
+            />
+            <AppText
+              variant="xs"
+              weight="bold"
+              customColor={
+                isOrganizer
+                  ? fullProfile?.isVerified
+                    ? '#8B5CF6'
+                    : '#EF4444'
+                  : colors.accent
+              }
+              style={{ marginLeft: 4 }}
+            >
+              {isOrganizer
+                ? fullProfile?.isVerified
+                  ? 'VERIFIED ORGANIZER'
+                  : 'UNVERIFIED ORGANIZER'
+                : 'COMMUNITY MEMBER'}
             </AppText>
           </View>
+
+          {/* Location & Bio */}
+          {!!fullProfile?.city && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+              <Ionicons name="location-outline" size={14} color={colors.textMuted} />
+              <AppText variant="xs" color="secondary" style={{ marginLeft: 4 }}>
+                {fullProfile.city}
+              </AppText>
+            </View>
+          )}
+
+          {!!fullProfile?.bio && (
+            <AppText variant="xs" color="secondary" align="center" style={{ marginTop: 6, maxWidth: 320 }}>
+              {fullProfile.bio}
+            </AppText>
+          )}
+
+          {/* Contact Details & WhatsApp Button */}
+          {!!fullProfile?.phone && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
+              <TouchableOpacity
+                onPress={() => {
+                  const cleanPhone = (fullProfile.whatsapp || fullProfile.phone).replace(/\D/g, '');
+                  Linking.openURL(`https://wa.me/${cleanPhone}`).catch(() =>
+                    Alert.alert('WhatsApp', `Phone: ${fullProfile.phone}`)
+                  );
+                }}
+                style={[styles.contactPill, { backgroundColor: '#25D36622', borderColor: '#25D36688' }]}
+              >
+                <Ionicons name="logo-whatsapp" size={16} color="#25D366" />
+                <AppText variant="xs" weight="bold" customColor="#25D366" style={{ marginLeft: 4 }}>
+                  WhatsApp Chat
+                </AppText>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => Linking.openURL(`tel:${fullProfile.phone}`)}
+                style={[styles.contactPill, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+              >
+                <Ionicons name="call-outline" size={14} color={colors.textPrimary} />
+                <AppText variant="xs" weight="semibold" style={{ marginLeft: 4 }}>
+                  {fullProfile.phone}
+                </AppText>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Social Links Row */}
+          {(!!fullProfile?.linkedinUrl || !!fullProfile?.twitterUrl || !!fullProfile?.githubUrl || !!fullProfile?.websiteUrl) && (
+            <View style={{ flexDirection: 'row', gap: 14, marginTop: 12 }}>
+              {!!fullProfile?.linkedinUrl && (
+                <TouchableOpacity onPress={() => Linking.openURL(fullProfile.linkedinUrl!)}>
+                  <Ionicons name="logo-linkedin" size={20} color="#0A66C2" />
+                </TouchableOpacity>
+              )}
+              {!!fullProfile?.twitterUrl && (
+                <TouchableOpacity onPress={() => Linking.openURL(fullProfile.twitterUrl!)}>
+                  <Ionicons name="logo-twitter" size={20} color="#1DA1F2" />
+                </TouchableOpacity>
+              )}
+              {!!fullProfile?.githubUrl && (
+                <TouchableOpacity onPress={() => Linking.openURL(fullProfile.githubUrl!)}>
+                  <Ionicons name="logo-github" size={20} color={colors.textPrimary} />
+                </TouchableOpacity>
+              )}
+              {!!fullProfile?.websiteUrl && (
+                <TouchableOpacity onPress={() => Linking.openURL(fullProfile.websiteUrl!)}>
+                  <Ionicons name="globe-outline" size={20} color={colors.brandPrimary} />
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
 
           {/* User Live Stats Bar */}
           <View
@@ -166,6 +298,42 @@ export default function ProfileScreen() {
           </View>
         </AppCard>
 
+        {/* Organizer Application Under Review Banner */}
+        {isOrganizer && fullProfile?.isVerified === false && (
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={() => router.push('/organizer-under-review' as any)}
+            style={[styles.wizardPromoBox, { backgroundColor: '#F59E0B' }]}
+          >
+            <View style={{ flex: 1 }}>
+              <AppText variant="md" weight="bold" customColor="#FFFFFF">
+                ⏳ Application Under Review
+              </AppText>
+              <AppText variant="xs" customColor="rgba(255,255,255,0.9)" style={{ marginTop: 2 }}>
+                CNIC verification processing. Tap to check status.
+              </AppText>
+            </View>
+            <Ionicons name="time" size={24} color="#FFFFFF" />
+          </TouchableOpacity>
+        )}
+
+        {/* Setup / Edit Profile Wizard Promotion Box */}
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => router.push('/profile-setup' as any)}
+          style={[styles.wizardPromoBox, { backgroundColor: colors.brandPrimary }]}
+        >
+          <View style={{ flex: 1 }}>
+            <AppText variant="md" weight="bold" customColor="#FFFFFF">
+              {fullProfile ? 'Edit Profile Info' : 'Setup Profile'}
+            </AppText>
+            <AppText variant="xs" customColor="rgba(255,255,255,0.85)" style={{ marginTop: 2 }}>
+              Contact, social & verification
+            </AppText>
+          </View>
+          <Ionicons name="chevron-forward-circle" size={28} color="#FFFFFF" />
+        </TouchableOpacity>
+
         {/* Tab Switcher Bar */}
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: spacing.md }}>
           <AppChip
@@ -185,7 +353,7 @@ export default function ProfileScreen() {
           />
         </View>
 
-        {/* Tab Content Event Feed */}
+        {/* Tab Content Event Feed Feed */}
         <View style={{ marginBottom: spacing.md }}>
           {currentTabEvents.length === 0 ? (
             <AppCard style={{ alignItems: 'center', paddingVertical: spacing.lg }}>
@@ -261,7 +429,7 @@ export default function ProfileScreen() {
           </AppText>
 
           <TouchableOpacity
-            onPress={() => Alert.alert('Edit Profile', 'Profile editor opening soon.')}
+            onPress={() => router.push('/profile-setup' as any)}
             style={[
               styles.optionItem,
               { borderBottomColor: colors.border, borderBottomWidth: 1 },
@@ -269,18 +437,18 @@ export default function ProfileScreen() {
           >
             <Ionicons name="person-outline" size={20} color={colors.accent} />
             <AppText variant="md" weight="medium" style={{ flex: 1, marginLeft: spacing.sm }}>
-              Edit Profile Info
+              Edit Profile & Verification
             </AppText>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.optionItem}
-            onPress={() => router.push('/(auth)/login')}
+            onPress={handleLogout}
           >
-            <Ionicons name="log-in-outline" size={20} color={colors.accent} />
+            <Ionicons name="log-out-outline" size={20} color={colors.accent} />
             <AppText variant="md" weight="medium" style={{ flex: 1, marginLeft: spacing.sm }}>
-              Switch Account / Sign Out
+              Sign Out
             </AppText>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
@@ -290,7 +458,7 @@ export default function ProfileScreen() {
           title="Log Out"
           variant="outline"
           fullWidth
-          onPress={() => router.push('/(auth)/login')}
+          onPress={handleLogout}
         />
       </ScrollView>
     </View>
@@ -308,6 +476,21 @@ const styles = StyleSheet.create({
   roleBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  contactPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  wizardPromoBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: 20,
+    marginBottom: 16,
   },
   statsBar: {
     flexDirection: 'row',

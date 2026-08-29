@@ -1,10 +1,12 @@
 import React from 'react';
 import { Platform } from 'react-native';
-import { Stack } from 'expo-router';
+import { useSegments, useRouter, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { View, ActivityIndicator } from 'react-native';
 import 'react-native-reanimated';
 import { ThemeProvider, useTheme } from '../theme';
+import { AuthProvider, useAuth } from '../context/AuthContext';
 
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   try {
@@ -24,7 +26,32 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 }
 
 function NavigationStack() {
-  const { isDark } = useTheme();
+  const { isDark, colors } = useTheme();
+  const { isAuthenticated, loading } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+
+  React.useEffect(() => {
+    if (loading) return;
+
+    const inAuthGroup = segments[0] === '(auth)' || segments[0] === 'onboarding';
+
+    if (!isAuthenticated && !inAuthGroup) {
+      // Redirect unauthenticated user to Login
+      router.replace('/(auth)/login');
+    } else if (isAuthenticated && (segments[0] === '(auth)' && segments[1] === 'login')) {
+      // Redirect authenticated user away from login to home
+      router.replace('/(tabs)');
+    }
+  }, [isAuthenticated, loading, segments]);
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator size="large" color={colors.brandPrimary} />
+      </View>
+    );
+  }
 
   return (
     <>
@@ -87,6 +114,21 @@ function NavigationStack() {
             animation: 'slide_from_right',
           }}
         />
+        <Stack.Screen
+          name="profile-setup"
+          options={{
+            headerShown: false,
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="organizer-under-review"
+          options={{
+            headerShown: false,
+            animation: 'slide_from_bottom',
+            presentation: 'modal',
+          }}
+        />
       </Stack>
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </>
@@ -97,7 +139,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <NavigationStack />
+        <AuthProvider>
+          <NavigationStack />
+        </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

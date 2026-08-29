@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
 import { AppText, AppInput, AppButton } from '../../components/ui';
+import { authService } from '../../services/authService';
 
 export default function ForgotPasswordScreen() {
   const { colors, spacing, radius } = useTheme();
@@ -21,16 +22,27 @@ export default function ForgotPasswordScreen() {
   const topPadding = Math.max(insets.top || 0, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 47);
 
   const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
 
-  const handleReset = () => {
-    if (!email.includes('@')) {
+  const handleReset = async () => {
+    if (!email.trim() || !email.includes('@')) {
       setError('Please enter a valid email address.');
       return;
     }
+
     setError('');
-    setSent(true);
+    setLoading(true);
+
+    try {
+      await authService.sendPasswordReset(email);
+      setSent(true);
+    } catch (err: any) {
+      setError(err.message || 'Failed to send reset email.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -65,14 +77,6 @@ export default function ForgotPasswordScreen() {
 
             <AppText variant="xl" weight="bold" align="center" style={{ marginTop: spacing.md }}>
               Reset Password
-            </AppText>
-            <AppText
-              variant="sm"
-              color="secondary"
-              align="center"
-              style={{ marginTop: spacing.xs, maxWidth: 300, lineHeight: 18 }}
-            >
-              Enter the email address associated with your Huddle account to receive reset instructions.
             </AppText>
           </View>
 
